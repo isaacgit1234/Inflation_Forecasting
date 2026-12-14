@@ -77,7 +77,27 @@ The quarterly study above uses a frozen 2009 snapshot. Part 2 pulls live data fr
 - Training uses full-month averages of the daily series; live nowcasts use a partial month, so early-month inputs are noisier than the training features.
 - The release date is fixed at the 15th; the real BLS calendar varies.
 - Final-vintage data, so later revisions are ignored. FRED's ALFRED archive would fix this.
-- **Status:** the code is unit-tested with mocked HTTP and synthetic data. Backtest results on real FRED data are produced by *your* run of `scripts/backtest_nowcast.py`; none are reported here.
+- **Status:** unit-tested with mocked HTTP and synthetic data; backtest below uses real FRED data (2012-01 to 2026-11, n = 175, expanding window).
+
+### Part 2 results (monthly nowcast, annualised m/m %)
+
+| Model | RMSE | MAE | RMSE / AR | DM p-value |
+|---|---|---|---|---|
+| MLAvg (average of 4 ML models) | 2.19 | 1.58 | 0.77 | <0.001 |
+| Ridge | 2.19 | 1.61 | 0.77 | <0.001 |
+| Lasso | 2.23 | 1.62 | 0.78 | <0.001 |
+| GradientBoosting | 2.25 | 1.63 | 0.79 | 0.001 |
+| RandomForest | 2.39 | 1.67 | 0.84 | 0.013 |
+| **AR(3) benchmark** | 2.86 | 2.03 | 1.00 | - |
+| RandomWalk | 3.26 | 2.32 | 1.14 | 0.079 |
+| Mean3 | 3.40 | 2.47 | 1.19 | 0.014 |
+
+The gain holds before and after March 2020 (MLAvg 0.78 of AR's RMSE before, 0.76 after).
+
+**Read with care:**
+- The best model is a penalised *linear* regression (Ridge), not the trees, and AR sees only past CPI while the other models also see same-month oil and breakeven inflation. The gain most likely comes from that extra information, not from nonlinear ML. This is not yet tested with an OLS benchmark or a no-daily-inputs ablation.
+- The backtest uses full-month averages of the daily series, so it measures an end-of-month nowcast. Early-month live forecasts will be less accurate.
+- Final-vintage data; no multiple-comparison correction across the 7 models.
 
 ```bash
 # optional: free key from fred.stlouisfed.org (without it the public CSV route is used)
