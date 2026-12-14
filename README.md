@@ -1,8 +1,10 @@
 # inflcast: Can machine learning beat an AR model at forecasting US inflation?
 
-A small, honest forecasting study. It compares econometric benchmarks (random walk, rolling mean, AR(4)) with machine-learning models (ridge, lasso, random forest, gradient boosting) on **one-quarter-ahead US CPI inflation**, using a strict pseudo out-of-sample design and a formal significance test.
+A small, honest forecasting study. It compares econometric benchmarks (random walk, rolling mean, AR) with machine-learning models (ridge, lasso, random forest, gradient boosting) on US CPI inflation, using a strict pseudo out-of-sample design and a formal significance test.
 
-**Headline result:** the tree models have ~4-7% lower RMSE than the AR benchmark, but the difference is **not statistically significant** (Diebold-Mariano p = 0.11 for gradient boosting), and most of the gain comes from the 2008-09 collapse, not from everyday forecasting skill. Reporting that honestly is the point of the project.
+**Part 1 headline (quarterly, 1985-2009):** the tree models have ~4-7% lower RMSE than the AR benchmark, but the difference is **not statistically significant** (Diebold-Mariano p = 0.11 for gradient boosting), and most of the gain comes from the 2008-09 collapse, not from everyday forecasting skill. Reporting that honestly is the point of the project.
+
+**Part 2 headline (live monthly nowcast):** on real FRED data (2012-2026, n = 175), the ML models cut RMSE by 16-23% versus an AR benchmark, with significant Diebold-Mariano tests. The best models are penalised linear regressions, and the gain most likely comes from extra daily inputs, not from nonlinear ML (ablation pending).
 
 ## Problem
 
@@ -10,6 +12,7 @@ Predict annualised CPI inflation in quarter *t+1* using information available at
 lags of inflation, GDP / income / M1 growth, unemployment, and the T-bill rate (13 features).
 
 - Data: US quarterly macro data, 1959Q2-2009Q3, bundled with `statsmodels` (runs fully offline).
+- Source: FRED, Federal Reserve Bank of St. Louis, and the Bureau of Labor Statistics (via the statsmodels dataset).
 - Inflation is rebuilt from the CPI level: `400 * dlog(CPI)`.
 - Forecast origins: 1985Q1-2009Q2 (98 forecasts).
 
@@ -23,7 +26,7 @@ lags of inflation, GDP / income / M1 growth, unemployment, and the T-bill rate (
 | Benchmark | AR(4) fitted by OLS | Hard to beat in inflation forecasting |
 | Comparison | RMSE, MAE, relative RMSE, Diebold-Mariano test (Harvey-Leybourne-Newbold correction) | Lower RMSE alone does not prove a better model |
 
-## Results (h = 1 quarter)
+## Results (Part 1, h = 1 quarter)
 
 Full out-of-sample period (1985Q1-2009Q2, n = 98):
 
@@ -43,22 +46,24 @@ Excluding the 2008 crisis (origins up to 2007Q4, n = 92), the advantage shrinks:
 ![Forecasts](results/figures/forecasts.png)
 ![Cumulative advantage](results/figures/cum_sse_advantage.png)
 
-## What this does and does not show
+## What Part 1 does and does not show
 
 - **ML is not a clear winner here.** No ML model is significantly better than AR at the 5% level. With only 98 forecasts, the test also has low power, so "no significant difference" is not proof of "equal".
 - **The tree models' gain is concentrated in 2008-09.** The cumulative-advantage plot is flat for two decades, then jumps. Trees average training outcomes, so they cannot predict extreme values; in a crash that shrinkage happens to help, while the linear models extrapolate and overshoot. That is damping, not insight into inflation.
 - **Lasso/Ridge lose to plain AR.** With ~100-200 observations and 13 correlated features, extra regressors add estimation noise faster than signal.
 - **Feature importance is descriptive.** Random-forest permutation importance ranks recent inflation lags highest, then the T-bill rate and GDP growth (`results/rf_permutation_importance.csv`). This says what the fitted model uses, not what causes inflation.
 
-## Limitations
+## Limitations (Part 1)
 
-- Sample ends in 2009Q3 (the dataset bundled with statsmodels); it excludes the 2021-23 inflation surge. Swapping in FRED-QD data is the natural extension.
+- Sample ends in 2009Q3 (the dataset bundled with statsmodels); it excludes the 2021-23 inflation surge. Part 2 addresses this with live data.
 - Data are final-vintage, not real-time vintages, so revisions are ignored.
 - Single horizon in the headline table (`--horizon` supports others); a small fixed hyperparameter set for trees.
 
 ## Part 2: live daily nowcast (FRED API)
 
 The quarterly study above uses a frozen 2009 snapshot. Part 2 pulls live data from FRED and refreshes a forecast every day.
+
+Data: FRED, Federal Reserve Bank of St. Louis (CPIAUCSL, UNRATE, FEDFUNDS, T10YIE, DCOILWTICO).
 
 **What is forecast:** annualised month-on-month CPI inflation for the first month the BLS has *not yet published* (the "nowcast"). CPI is assumed to be released on the 15th of the following month.
 
@@ -77,7 +82,7 @@ The quarterly study above uses a frozen 2009 snapshot. Part 2 pulls live data fr
 - Training uses full-month averages of the daily series; live nowcasts use a partial month, so early-month inputs are noisier than the training features.
 - The release date is fixed at the 15th; the real BLS calendar varies.
 - Final-vintage data, so later revisions are ignored. FRED's ALFRED archive would fix this.
-- **Status:** unit-tested with mocked HTTP and synthetic data; backtest below uses real FRED data (2012-01 to 2026-11, n = 175, expanding window).
+- **Status:** unit-tested with mocked HTTP and synthetic data; the backtest below uses real FRED data (2012-01 to 2026-11, n = 175, expanding window).
 
 ### Part 2 results (monthly nowcast, annualised m/m %)
 
@@ -95,7 +100,7 @@ The quarterly study above uses a frozen 2009 snapshot. Part 2 pulls live data fr
 The gain holds before and after March 2020 (MLAvg 0.78 of AR's RMSE before, 0.76 after).
 
 **Read with care:**
-- The best model is a penalised *linear* regression (Ridge), not the trees, and AR sees only past CPI while the other models also see same-month oil and breakeven inflation. The gain most likely comes from that extra information, not from nonlinear ML. This is not yet tested with an OLS benchmark or a no-daily-inputs ablation.
+- Ridge ties the ML average and beats both tree models. AR sees only past CPI, while the other models also see same-month oil and breakeven inflation, so the gain most likely comes from that extra information, not from nonlinear ML. This is not yet tested with an OLS benchmark or a no-daily-inputs ablation.
 - The backtest uses full-month averages of the daily series, so it measures an end-of-month nowcast. Early-month live forecasts will be less accurate.
 - Final-vintage data; no multiple-comparison correction across the 7 models.
 
@@ -114,7 +119,9 @@ python scripts/daily_nowcast.py --demo              # SYNTHETIC data, plumbing t
 ## Run it (Part 1, quarterly study)
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+.venv\Scripts\Activate.ps1              # Windows PowerShell
+# source .venv/bin/activate             # macOS / Linux
 pip install -r requirements.txt
 pip install -e .
 pytest                                  # 26 tests
