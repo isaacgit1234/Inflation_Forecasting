@@ -4,7 +4,7 @@ A small, honest forecasting study. It compares econometric benchmarks (random wa
 
 **Part 1 headline (quarterly, 1985-2009):** the tree models have ~4-7% lower RMSE than the AR benchmark, but the difference is **not statistically significant** (Diebold-Mariano p = 0.11 for gradient boosting), and most of the gain comes from the 2008-09 collapse, not from everyday forecasting skill. Reporting that honestly is the point of the project.
 
-**Part 2 headline (live monthly nowcast):** on real FRED data (2012-2026, n = 175), the ML models cut RMSE by 16-23% versus an AR benchmark, with significant Diebold-Mariano tests. The best models are penalised linear regressions, and the gain most likely comes from extra daily inputs, not from nonlinear ML (ablation pending).
+**Part 2 headline (live monthly nowcast):** on real FRED data (2012-2026, n = 175), the ML models cut RMSE by 16-23% versus an AR benchmark, with significant Diebold-Mariano tests. The best models are penalised linear regressions, and an ablation shows the gain comes from the extra daily inputs, not from nonlinear ML: without the daily inputs the ML average is 3% worse than AR, and plain OLS with them matches the ML average.
 
 ## Problem
 
@@ -112,6 +112,7 @@ python scripts/backtest_nowcast.py                  # real data, expanding windo
 python scripts/daily_nowcast.py                     # today's nowcast, appended to results/nowcast_history.csv
 streamlit run app/dashboard.py                      # dashboard
 python scripts/daily_nowcast.py --demo              # SYNTHETIC data, plumbing test only
+python scripts/ablation_nowcast.py                  # ablation: with vs without daily inputs, writes results/ablation_results.csv
 ```
 
 **Automation:** `.github/workflows/daily-nowcast.yml` runs the job every weekday at 09:30 Malaysia time on GitHub's servers and commits the updated history. Add the key under *Settings > Secrets and variables > Actions* as `FRED_API_KEY`.
@@ -143,7 +144,7 @@ src/inflcast/
   nowcast.py    mixed-frequency features and live nowcast
   live.py       data loading and history file
   demo.py       SYNTHETIC data for tests only
-scripts/        run_pipeline.py, backtest_nowcast.py, daily_nowcast.py
+scripts/        run_pipeline.py, backtest_nowcast.py, ablation_nowcast.py, daily_nowcast.py
 app/dashboard.py
 .github/workflows/daily-nowcast.yml
 tests/          leakage, alignment and DM-test checks
