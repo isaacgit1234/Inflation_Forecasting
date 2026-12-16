@@ -100,7 +100,7 @@ Data: FRED, Federal Reserve Bank of St. Louis (CPIAUCSL, UNRATE, FEDFUNDS, T10YI
 The gain holds before and after March 2020 (MLAvg 0.78 of AR's RMSE before, 0.76 after).
 
 **Read with care:**
-- Ridge ties the ML average and beats both tree models. AR sees only past CPI, while the other models also see same-month oil and breakeven inflation, so the gain most likely comes from that extra information, not from nonlinear ML. This is not yet tested with an OLS benchmark or a no-daily-inputs ablation.
+- Ridge ties the ML average and beats both tree models. AR sees only past CPI, while the other models also see same-month oil and breakeven inflation, so the gain most likely comes from that extra information, not from nonlinear ML. `scripts/ablation_nowcast.py` tests this (results in `results/ablation_results.csv`): without the daily inputs no model beats AR (ML average 1.03 of AR's RMSE); adding them cuts every model's RMSE by 20 to 27%; plain OLS with all inputs (RMSE 2.18) is as good as the ML average (2.19). One seed, one test period, no multiple-comparison correction.
 - The backtest uses full-month averages of the daily series, so it measures an end-of-month nowcast. Early-month live forecasts will be less accurate.
 - Final-vintage data; no multiple-comparison correction across the 7 models.
 
